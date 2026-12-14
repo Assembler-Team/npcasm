@@ -1,0 +1,17 @@
+; var coins = score.get("coins", player); coins = coins * 3 // 2; score.set("coins", player, coins)
+.entry interact main
+
+.func main
+    GETG r0, npc:player
+    LOADK r2, "coins"
+    MOVE r3, r0
+    HOST r1, test:score_get/2
+    LOADI r2, 3
+    MUL r1, r1, r2
+    LOADI r2, 2
+    IDIV r1, r1, r2
+    MOVE r4, r1
+    LOADK r2, "coins"
+    MOVE r3, r0
+    HOST r1, test:score_set/3
+    HALT

@@ -1,0 +1,33 @@
+; The worked example of docs/BYTECODE.md: a greeting with the answers Gift (once per player) and Bye.
+.entry interact main
+.vars 0
+
+.func main
+    GETG r2, npc:player
+    HOST r1, test:name/1            ; a call takes its arguments from the registers after the result
+    LOADK r2, "Hey, "
+    MOVE r3, r1
+    CONCAT r1, r2, 2
+    HOST r0, test:say/1             ; suspends
+    LOADK r2, "Gift"
+    LOADK r3, "Bye"
+    PACK r1, r2, 2
+    HOST r0, test:ask/1             ; suspends, resumes with the chosen answer
+    SWITCH r0, [gift, bye]
+    JMP done
+gift:
+    LOADK r1, "reward#7"
+    HOST r0, test:uses/1
+    LOADI r1, 1
+    LT r0, r0, r1
+    JMPNIF r0, done                 ; already claimed
+    LOADK r1, host(test:item, "minecraft:diamond")
+    HOST r0, test:give/1
+    LOADK r1, "reward#7"
+    HOST r0, test:add_use/1
+    JMP done
+bye:
+    LOADK r1, "See you"
+    HOST r0, test:say/1
+done:
+    HALT
