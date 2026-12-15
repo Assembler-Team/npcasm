@@ -52,7 +52,7 @@ public final class Disassembler {
         Set<Integer> targets = new HashSet<>();
         for (int pc = 0; pc < function.code().length; pc++) {
             int word = function.code()[pc];
-            switch (Op.of(word)) {
+            switch (Op.require(word)) {
                 case JMP -> targets.add(pc + 1 + Insn.sj(word));
                 case JMPIF, JMPNIF -> targets.add(pc + 1 + Insn.sbx(word));
                 case SWITCH -> {
@@ -74,7 +74,7 @@ public final class Disassembler {
 
     private static String instruction(BytecodeModule module, BytecodeModule.Function function, int pc) {
         int word = function.code()[pc];
-        Op op = Op.of(word);
+        Op op = Op.require(word);
         String name = op.name();
         String a = " r" + Insn.a(word);
         int b = Insn.b(word);

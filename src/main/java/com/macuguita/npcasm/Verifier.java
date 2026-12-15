@@ -109,7 +109,8 @@ public final class Verifier {
             case LOADI -> a < registers;
             case LOADB -> a < registers && b <= 1;
             case LOADNIL -> a + b < registers;
-            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX -> a < registers && b < registers && c < registers;
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX ->
+                    a < registers && b < registers && c < registers;
             case CONCAT -> a < registers && c >= 1 && b + c <= registers;
             case PACK -> a < registers && b + c <= registers;
             case MAP -> a < registers && (c == 0 ? b < registers : b + 2 * c <= registers);

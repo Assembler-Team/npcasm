@@ -2,54 +2,42 @@ package com.macuguita.npcasm.host;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
+
 /**
- * What a host call gives: a value right away, or a suspension until the host resumes the program.
+ * What a host call yields: an immediate {@link Value} or a {@link Suspend} until the host resumes the VM.
  */
-public final class HostResult {
-    private static final HostResult NOTHING = new HostResult(false, null, null);
-    private static final HostResult TRUE = new HostResult(false, Boolean.TRUE, null);
-    private static final HostResult FALSE = new HostResult(false, Boolean.FALSE, null);
-
-    private final boolean suspends;
-    private final @Nullable Object value;
-    private final @Nullable Object token;
-
-    private HostResult(boolean suspends, @Nullable Object value, @Nullable Object token) {
-        this.suspends = suspends;
-        this.value = value;
-        this.token = token;
+public sealed interface HostResult permits HostResult.Value, HostResult.Suspend {
+    record Value(@Nullable Object value) implements HostResult {
+        private static final Value NOTHING = new Value(null);
+        private static final Value TRUE = new Value(Boolean.TRUE);
+        private static final Value FALSE = new Value(Boolean.FALSE);
     }
 
-    public static HostResult nil() {
-        return NOTHING;
+    record Suspend(Object token) implements HostResult {
+        public Suspend {
+            Objects.requireNonNull(token, "suspension token");
+        }
     }
 
-    public static HostResult value(@Nullable Object value) {
+    static HostResult nil() {
+        return Value.NOTHING;
+    }
+
+    static HostResult value(@Nullable Object value) {
         if (value == null) {
-            return NOTHING;
+            return Value.NOTHING;
         }
         if (value instanceof Boolean flag) {
-            return flag ? TRUE : FALSE;
+            return flag ? Value.TRUE : Value.FALSE;
         }
-        return new HostResult(false, value, null);
+        return new Value(value);
     }
 
     /**
      * Parks the program. {@code token} tells whoever drives it what it waits for.
      */
-    public static HostResult suspend(Object token) {
-        return new HostResult(true, null, token);
-    }
-
-    public boolean suspends() {
-        return suspends;
-    }
-
-    public @Nullable Object value() {
-        return value;
-    }
-
-    public @Nullable Object token() {
-        return token;
+    static HostResult suspend(Object token) {
+        return new Suspend(token);
     }
 }

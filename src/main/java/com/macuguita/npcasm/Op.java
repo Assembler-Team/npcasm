@@ -73,4 +73,15 @@ public enum Op {
     public static @Nullable Op of(int word) {
         return BY_CODE[word & 0xFF];
     }
+
+    /**
+     * The opcode of a verified instruction word.
+     */
+    public static Op require(int word) {
+        Op op = BY_CODE[word & 0xFF];
+        if (op == null) {
+            throw new IllegalStateException("unknown opcode " + (word & 0xFF));
+        }
+        return op;
+    }
 }

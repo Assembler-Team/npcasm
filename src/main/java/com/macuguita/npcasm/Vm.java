@@ -4,12 +4,12 @@ import com.macuguita.npcasm.host.HostFunction;
 import com.macuguita.npcasm.host.HostResult;
 import com.macuguita.npcasm.host.LinkedModule;
 import com.macuguita.npcasm.host.Type;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 
 /**
  * One running program. It is a coroutine: {@link #start} runs it until it ends or a host function suspends it,
@@ -44,7 +44,7 @@ public final class Vm<C> {
 
     private Status status = Status.READY;
     private @Nullable Object suspension;
-    private @Nullable Type resumeType;
+    private @Nullable Type<?> resumeType;
     private @Nullable VmError error;
     // what is left of this run; pausing does not give it back
     private int fuel;
@@ -91,12 +91,14 @@ public final class Vm<C> {
      * Continues after a suspension: {@code value} is the result of the host call. A value of the wrong type fails
      * the program.
      */
-    public Status resume(Object value) {
+    public Status resume(@Nullable Object value) {
         expect(Status.SUSPENDED);
         suspension = null;
         Frame frame = frames.get(frames.size() - 1);
+        Type<?> expected = resumeType;
+        resumeType = null;
         try {
-            frame.registers[frame.result] = resumeType.coerce(Values.validate(value, module.limits()));
+            frame.registers[frame.result] = expected == null ? null : expected.coerce(Values.validate(value, module.limits()));
         } catch (VmFault fault) {
             return fail("resume value: " + fault.getMessage(), frame, frame.pc - 1);
         }
@@ -165,7 +167,7 @@ public final class Vm<C> {
         int b = Insn.b(word);
         int c = Insn.c(word);
         int bx = Insn.bx(word);
-        Op op = Op.of(word);
+        Op op = Op.require(word);
         switch (op) {
             case NOP -> {
             }
@@ -328,7 +330,7 @@ public final class Vm<C> {
     }
 
     private @Nullable Object global(int index) {
-        LinkedModule.Global<C> global = module.global(index);
+        LinkedModule.Global<C, ?> global = module.global(index);
         if (global == null) {
             return null;
         }
@@ -345,15 +347,16 @@ public final class Vm<C> {
         if (status != Status.RUNNING) {
             return; // the call ended the program
         }
-        if (result.suspends()) {
+        if (result instanceof HostResult.Suspend suspended) {
             status = Status.SUSPENDED;
-            suspension = result.token();
+            suspension = suspended.token();
             resumeType = function.returns();
             frame.result = a;
             return;
         }
+        HostResult.Value returned = (HostResult.Value) result;
         try {
-            frame.registers[a] = function.returns().coerce(Values.validate(result.value(), module.limits()));
+            frame.registers[a] = function.returns().coerce(Values.validate(returned.value(), module.limits()));
         } catch (VmFault fault) {
             throw new VmFault(function.name() + " returned a bad value: " + fault.getMessage());
         }

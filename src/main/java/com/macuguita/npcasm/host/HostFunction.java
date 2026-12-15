@@ -1,6 +1,7 @@
 package com.macuguita.npcasm.host;
 
 import com.macuguita.npcasm.VmFault;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,23 +14,29 @@ import java.util.Objects;
  */
 public final class HostFunction<C> {
     /**
-     * @param fallback the value when the module passes fewer arguments, only for optional parameters
+     * @param fallback the coerced value when the module passes fewer arguments, only for optional parameters
      */
-    public record Param(String name, Type type, boolean optional, Object fallback) {}
+    public record Param<T>(String name, Type<T> type, boolean optional, @Nullable T fallback) {
+        public Param {
+            Objects.requireNonNull(name, "name");
+            if (name.isEmpty()) {
+                throw new IllegalArgumentException("parameter name must not be empty");
+            }
+            Objects.requireNonNull(type, "type");
+        }
+    }
 
     public interface Body<C> {
         /**
-         * @param args one per parameter, already of its type
+         * @param args one per parameter, already coerced to its declared {@link Type}
          */
-        HostResult call(C context, Object[] args);
+        HostResult call(C context, HostArgs args);
     }
-
-    private static final Object[] EMPTY_ARGS = new Object[0];
 
     private final String name;
     private final int version;
-    private final List<Param> params;
-    private final Type returns;
+    private final List<Param<?>> params;
+    private final Type<?> returns;
     private final Effect effect;
     private final String description;
     private final Body<C> body;
@@ -42,7 +49,7 @@ public final class HostFunction<C> {
         this.returns = builder.returns;
         this.effect = builder.effect;
         this.description = builder.description;
-        this.body = Objects.requireNonNull(body);
+        this.body = Objects.requireNonNull(body, "body");
         this.required = (int) params.stream().filter(param -> !param.optional()).count();
     }
 
@@ -61,7 +68,7 @@ public final class HostFunction<C> {
         return version;
     }
 
-    public List<Param> params() {
+    public List<Param<?>> params() {
         return params;
     }
 
@@ -72,7 +79,7 @@ public final class HostFunction<C> {
         return required;
     }
 
-    public Type returns() {
+    public Type<?> returns() {
         return returns;
     }
 
@@ -88,9 +95,19 @@ public final class HostFunction<C> {
     }
 
     /**
+     * Immutable signature metadata for this function (without its executable body).
+     */
+    public HostDescription.FunctionSignature signature() {
+        List<HostDescription.Param> described = params.stream()
+                .map(param -> new HostDescription.Param(param.name(), param.type(), param.optional()))
+                .toList();
+        return new HostDescription.FunctionSignature(name, version, description, described, returns, effect);
+    }
+
+    /**
      * Checks the arguments, fills the defaults and calls the function.
      */
-    public HostResult call(C context, Object[] args) {
+    public HostResult call(C context, @Nullable Object[] args) {
         return call(context, args, 0, args.length);
     }
 
@@ -98,14 +115,14 @@ public final class HostFunction<C> {
      * Reads {@code argumentCount} arguments starting at {@code firstArgument} in {@code source}, checks their types,
      * fills defaults and calls the function without an extra copy.
      */
-    public HostResult call(C context, Object[] source, int firstArgument, int argumentCount) {
+    public HostResult call(C context, @Nullable Object[] source, int firstArgument, int argumentCount) {
         int count = params.size();
         if (count == 0) {
-            return body.call(context, EMPTY_ARGS);
+            return body.call(context, HostArgs.EMPTY);
         }
-        Object[] full = new Object[count];
+        @Nullable Object[] full = new Object[count];
         for (int i = 0; i < count; i++) {
-            Param param = params.get(i);
+            Param<?> param = params.get(i);
             if (i >= argumentCount) {
                 full[i] = param.fallback();
                 continue;
@@ -116,42 +133,56 @@ public final class HostFunction<C> {
                 throw new VmFault(name + ", " + param.name() + ": " + fault.getMessage());
             }
         }
-        return body.call(context, full);
+        return body.call(context, new HostArgs(full));
     }
 
     public static final class Builder<C> {
-        private static final Object[] EMPTY_ARGS = new Object[0];
-
-    private final String name;
+        private final String name;
         private final int version;
-        private final List<Param> params = new ArrayList<>();
-        private Type returns = Type.NIL;
+        private final List<Param<?>> params = new ArrayList<>();
+        private Type<?> returns = Type.NIL;
         private Effect effect = Effect.WRITE;
         private String description = "";
 
         private Builder(String name, int version) {
+            Objects.requireNonNull(name, "name");
+            if (name.isEmpty()) {
+                throw new IllegalArgumentException("function name must not be empty");
+            }
+            if (version < 1) {
+                throw new IllegalArgumentException("function version must be positive, got " + version);
+            }
             this.name = name;
             this.version = version;
         }
 
-        public Builder<C> param(String name, Type type) {
+        public <T> Builder<C> param(String name, Type<T> type) {
             if (params.stream().anyMatch(Param::optional)) {
                 throw new IllegalStateException("A required parameter cannot follow an optional one");
             }
-            params.add(new Param(name, type, false, null));
+            params.add(new Param<>(name, type, false, null));
             return this;
         }
 
         /**
          * Added at the end of a function later on, this does not break older modules.
+         * {@code fallback} is validated against {@code type} immediately so bad defaults fail at registration.
          */
-        public Builder<C> optionalParam(String name, Type type, Object fallback) {
-            params.add(new Param(name, type, true, fallback));
+        public <T> Builder<C> optionalParam(String name, Type<T> type, @Nullable T fallback) {
+            Objects.requireNonNull(type, "type");
+            T coerced;
+            try {
+                coerced = type.coerce(fallback);
+            } catch (VmFault fault) {
+                throw new IllegalArgumentException(
+                        this.name + ", optional parameter " + name + " fallback: " + fault.getMessage(), fault);
+            }
+            params.add(new Param<>(name, type, true, coerced));
             return this;
         }
 
-        public Builder<C> returns(Type type) {
-            this.returns = type;
+        public Builder<C> returns(Type<?> type) {
+            this.returns = Objects.requireNonNull(type, "returns");
             return this;
         }
 
@@ -159,12 +190,12 @@ public final class HostFunction<C> {
          * {@link Effect#WRITE} when not set.
          */
         public Builder<C> effect(Effect effect) {
-            this.effect = effect;
+            this.effect = Objects.requireNonNull(effect, "effect");
             return this;
         }
 
         public Builder<C> description(String text) {
-            this.description = text;
+            this.description = Objects.requireNonNull(text, "description");
             return this;
         }
 

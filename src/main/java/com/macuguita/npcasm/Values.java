@@ -1,7 +1,8 @@
 package com.macuguita.npcasm;
 
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * The rules of the value types: {@code null} (nil), {@link Boolean}, {@link Long} (int), {@link Double} (num),
@@ -10,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 public final class Values {
     private Values() {}
 
-    public static String typeName(Object value) {
+    public static String typeName(@Nullable Object value) {
         if (value == null) {
             return "nil";
         }
@@ -41,7 +42,7 @@ public final class Values {
     /**
      * Rejects what the host must not hand to a program: other Java types, and too long strings or lists.
      */
-    public static @Nullable Object validate(Object value, Limits limits) {
+    public static @Nullable Object validate(@Nullable Object value, Limits limits) {
         if (value == null || value instanceof Boolean || value instanceof Long || value instanceof Double
                 || value instanceof HostObject) {
             return value;
@@ -98,11 +99,11 @@ public final class Values {
     /**
      * Only nil and false are falsy.
      */
-    public static boolean truthy(Object value) {
+    public static boolean truthy(@Nullable Object value) {
         return value != null && !Boolean.FALSE.equals(value);
     }
 
-    public static boolean equal(Object left, Object right) {
+    public static boolean equal(@Nullable Object left, @Nullable Object right) {
         if (left instanceof Long first && right instanceof Long second) {
             return first.longValue() == second.longValue();
         }
@@ -112,7 +113,7 @@ public final class Values {
         return Objects.equals(left, right);
     }
 
-    static boolean lessThan(Object left, Object right) {
+    static boolean lessThan(@Nullable Object left, @Nullable Object right) {
         if (left instanceof Long first && right instanceof Long second) {
             return first < second;
         }
@@ -125,7 +126,7 @@ public final class Values {
         throw new VmFault("cannot order " + typeName(left) + " and " + typeName(right));
     }
 
-    static boolean lessOrEqual(Object left, Object right) {
+    static boolean lessOrEqual(@Nullable Object left, @Nullable Object right) {
         if (left instanceof Long first && right instanceof Long second) {
             return first <= second;
         }
@@ -138,7 +139,7 @@ public final class Values {
         throw new VmFault("cannot order " + typeName(left) + " and " + typeName(right));
     }
 
-    static Object arithmetic(Op op, Object first, Object second) {
+    static Object arithmetic(Op op, @Nullable Object first, @Nullable Object second) {
         if (first instanceof Long left && second instanceof Long right && op != Op.DIV && op != Op.POW) {
             if ((op == Op.IDIV || op == Op.MOD) && right == 0) {
                 throw new VmFault("integer division by zero");
@@ -175,7 +176,7 @@ public final class Values {
         return rest != 0 && (rest < 0) != (right < 0) ? rest + right : rest;
     }
 
-    static Object negate(Object value) {
+    static Object negate(@Nullable Object value) {
         if (value instanceof Long x) {
             return -x;
         }
@@ -188,7 +189,7 @@ public final class Values {
     /**
      * The text {@code CONCAT} makes of a value. A whole num has no {@code .0}.
      */
-    public static String text(Object value) {
+    public static String text(@Nullable Object value) {
         if (value instanceof String text) {
             return text;
         }
@@ -205,7 +206,7 @@ public final class Values {
     /**
      * An int, or a num that is whole.
      */
-    public static long integer(Object value) {
+    public static long integer(@Nullable Object value) {
         if (value instanceof Long x) {
             return x;
         }

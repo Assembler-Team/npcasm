@@ -6,6 +6,7 @@ import com.macuguita.npcasm.HostObject;
 import com.macuguita.npcasm.Limits;
 import com.macuguita.npcasm.ModuleException;
 import com.macuguita.npcasm.Verifier;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,14 +15,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import org.jspecify.annotations.Nullable;
 
 /**
  * A verified module with its imports resolved against a host: the only thing a
  * {@link com.macuguita.npcasm.Vm} runs. Immutable, and shared by all sessions of a program.
  */
 public final class LinkedModule<C> {
-    public record Global<C>(Type type, Function<C, Object> value) {}
+    public record Global<C, T>(Type<T> type, Function<C, ? extends @Nullable T> value) {
+    }
 
     private final Limits limits;
     private final Object[] constants;
@@ -29,7 +30,7 @@ public final class LinkedModule<C> {
     private final Map<String, Integer> entries;
     private final List<HostFunction<C>> hostFunctions;
     private final int[] argc;
-    private final List<Global<C>> globals;
+    private final List<Global<C, ?>> globals;
     private final int variables;
     private final Effect effect;
 
@@ -69,7 +70,7 @@ public final class LinkedModule<C> {
 
         globals = new ArrayList<>();
         for (BytecodeModule.Global wanted : module.globals()) {
-            Optional<Global<C>> global = host.global(wanted.name());
+            Optional<Global<C, ?>> global = host.global(wanted.name());
             if (global.isEmpty() && !wanted.optional()) {
                 throw new ModuleException("missing host global " + wanted.name());
             }
@@ -85,10 +86,16 @@ public final class LinkedModule<C> {
     }
 
     private static <C> HostObject decode(HostRegistry<C> host, HostConstant constant) {
-        Function<String, HostObject> decoder = host.constantType(constant.type())
+        Function<String, ? extends HostObject> decoder = host.constantType(constant.type())
                 .orElseThrow(() -> new ModuleException("unknown constant type " + constant.type()));
         try {
-            return decoder.apply(constant.payload());
+            HostObject decoded = decoder.apply(constant.payload());
+            if (decoded == null) {
+                throw new ModuleException("bad " + constant.type() + " constant: decoder returned null");
+            }
+            return decoded;
+        } catch (ModuleException e) {
+            throw e;
         } catch (RuntimeException e) {
             throw new ModuleException("bad " + constant.type() + " constant: " + e.getMessage());
         }
@@ -164,7 +171,7 @@ public final class LinkedModule<C> {
     /**
      * Null when the global is optional and the host does not have it.
      */
-    public @Nullable Global<C> global(int index) {
+    public @Nullable Global<C, ?> global(int index) {
         return globals.get(index);
     }
 }

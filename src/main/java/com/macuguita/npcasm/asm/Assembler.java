@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -184,7 +185,8 @@ public final class Assembler {
         return switch (op) {
             case NOP, HALT -> Insn.abc(op, 0, 0, 0);
             case MOVE, NEG, NOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> Insn.abc(op, register(), register(), 0);
-            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX -> Insn.abc(op, register(), register(), register());
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX ->
+                    Insn.abc(op, register(), register(), register());
             case CONCAT, PACK -> {
                 int a = register();
                 int from = register();

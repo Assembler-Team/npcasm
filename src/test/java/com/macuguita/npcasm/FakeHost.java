@@ -52,39 +52,39 @@ final class FakeHost {
         host.global("npc:self", Type.obj("test:entity").orNil(), session -> null);
         host.constantType("test:item", Item::new);
         host.register(function("test:name").param("who", Type.obj("test:entity")).returns(Type.STR).effect(Effect.READ)
-                .impl((session, args) -> HostResult.value(((Player) args[0]).name())));
+                .impl((session, args) -> HostResult.value(((Player) args.hostObject(0)).name())));
         host.register(function("test:say").param("text", Type.STR).impl((session, args) -> {
-            session.log.add("say " + args[0]);
+            session.log.add("say " + args.string(0));
             return HostResult.suspend("page");
         }));
         host.register(function("test:ask").param("answers", Type.listOf(Type.STR)).returns(Type.INT).impl((session, args) -> {
-            session.log.add("ask " + args[0]);
+            session.log.add("ask " + args.list(0));
             return HostResult.suspend("answer");
         }));
         host.register(function("test:log").param("value", Type.ANY).optionalParam("prefix", Type.STR, "")
                 .impl((session, args) -> {
-                    session.log.add(args[1] + String.valueOf(args[0]));
+                    session.log.add(args.string(1) + args.raw(0));
                     return HostResult.nil();
                 }));
         host.register(function("test:give").param("item", Type.obj("test:item")).returns(Type.BOOL).impl((session, args) -> {
-            session.log.add("give " + ((Item) args[0]).id());
+            session.log.add("give " + ((Item) args.hostObject(0)).id());
             return HostResult.value(true);
         }));
         host.register(function("test:uses").param("key", Type.STR).returns(Type.INT).effect(Effect.READ)
-                .impl((session, args) -> HostResult.value(session.uses.getOrDefault((String) args[0], 0L))));
+                .impl((session, args) -> HostResult.value(session.uses.getOrDefault(args.string(0), 0L))));
         host.register(function("test:add_use").param("key", Type.STR).impl((session, args) -> {
-            session.uses.merge((String) args[0], 1L, Long::sum);
+            session.uses.merge(args.string(0), 1L, Long::sum);
             return HostResult.nil();
         }));
         host.register(function("test:score_get").param("objective", Type.STR).param("who", Type.ANY).returns(Type.INT)
-                .impl((session, args) -> HostResult.value(session.scores.getOrDefault((String) args[0], 0L))));
+                .impl((session, args) -> HostResult.value(session.scores.getOrDefault(args.string(0), 0L))));
         host.register(function("test:score_set").param("objective", Type.STR).param("who", Type.ANY).param("value", Type.INT)
                 .impl((session, args) -> {
-                    session.scores.put((String) args[0], (Long) args[2]);
+                    session.scores.put(args.string(0), args.integer(2));
                     return HostResult.nil();
                 }));
         host.register(function("test:command").param("line", Type.STR).effect(Effect.PRIVILEGED).impl((session, args) -> {
-            session.log.add("run " + args[0]);
+            session.log.add("run " + args.string(0));
             return HostResult.nil();
         }));
         host.register(function("test:stop").impl((session, args) -> {

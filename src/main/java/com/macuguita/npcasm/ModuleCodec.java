@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -166,7 +167,8 @@ public final class ModuleCodec {
             switch (id) {
                 case IMPORTS -> body.each(reader -> imports.add(new BytecodeModule.Import(
                         reader.string(), reader.integer(), reader.u8() & 0xFF, reader.flag())));
-                case GLOBALS -> body.each(reader -> globals.add(new BytecodeModule.Global(reader.string(), reader.flag())));
+                case GLOBALS ->
+                        body.each(reader -> globals.add(new BytecodeModule.Global(reader.string(), reader.flag())));
                 case CONSTANTS -> body.each(reader -> constants.add(readConstant(reader)));
                 case FUNCTIONS -> body.each(reader -> functions.add(readFunction(reader)));
                 case ENTRIES -> body.each(reader -> {

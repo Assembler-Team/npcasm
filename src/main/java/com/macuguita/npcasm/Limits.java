@@ -3,16 +3,16 @@ package com.macuguita.npcasm;
 /**
  * What a program may use. Start from {@link #DEFAULT} or {@link #builder()}.
  *
- * @param fuel              instructions per run, refilled on every resume
- * @param maxDepth          nested calls
- * @param maxRegisters      frame size of a function, at most 250
- * @param maxStringLength   characters in a text, at most 32767
- * @param maxListSize       see {@link ValueList#weight()}, at most 4096
- * @param maxCodeSize       instructions per function
- * @param maxConstants      constants per module, at most 65536
- * @param maxFunctions      functions per module, at most 65536
- * @param maxVariables      session variables, at most 65536
- * @param maxModuleBytes    size of a saved module
+ * @param fuel            instructions per run, refilled on every resume
+ * @param maxDepth        nested calls
+ * @param maxRegisters    frame size of a function, at most 250
+ * @param maxStringLength characters in a text, at most 32767
+ * @param maxListSize     see {@link ValueList#weight()}, at most 4096
+ * @param maxCodeSize     instructions per function
+ * @param maxConstants    constants per module, at most 65536
+ * @param maxFunctions    functions per module, at most 65536
+ * @param maxVariables    session variables, at most 65536
+ * @param maxModuleBytes  size of a saved module
  */
 public record Limits(int fuel, int maxDepth, int maxRegisters, int maxStringLength, int maxListSize,
                      int maxCodeSize, int maxConstants, int maxFunctions, int maxVariables, int maxModuleBytes) {

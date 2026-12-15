@@ -3,13 +3,8 @@ plugins {
     `maven-publish`
 }
 
-val modVersion: String = Regex("""(?m)^mod\.version\s*=\s*"([^"]+)"""")
-    .find(rootProject.file("stonecutter.properties.toml").readText())
-    ?.groupValues?.get(1)
-    ?: error("Could not read mod.version from stonecutter.properties.toml")
-
 group = "com.macuguita"
-version = modVersion
+version = providers.gradleProperty("npcasm.version").get()
 base.archivesName = "npcasm"
 
 repositories {

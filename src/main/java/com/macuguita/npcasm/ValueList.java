@@ -42,7 +42,7 @@ public final class ValueList {
         return items.length;
     }
 
-    public Object get(int index) {
+    public @Nullable Object get(int index) {
         return items[index];
     }
 

@@ -5,93 +5,242 @@ import com.macuguita.npcasm.ValueList;
 import com.macuguita.npcasm.ValueMap;
 import com.macuguita.npcasm.Values;
 import com.macuguita.npcasm.VmFault;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.UnaryOperator;
-import org.jspecify.annotations.Nullable;
+import java.util.Objects;
 
 /**
- * The type of a host function's parameter or result.
+ * The structural type of a host function parameter, result, or global.
+ *
+ * @param <T> the Java representation a coerced value has
  */
-public final class Type {
-    public static final Type ANY = new Type("any", value -> value);
-    public static final Type NIL = new Type("nil", value -> value == null ? null : mismatch("nil", value));
-    public static final Type BOOL = new Type("bool", value -> value instanceof Boolean ? value : mismatch("bool", value));
-    public static final Type INT = new Type("int", value -> value instanceof Number ? Values.integer(value) : mismatch("int", value));
-    public static final Type NUM = new Type("num", value -> value instanceof Number number
-            ? (Object) number.doubleValue() : mismatch("num", value));
-    public static final Type STR = new Type("str", value -> value instanceof String ? value : mismatch("str", value));
+public sealed interface Type<T> permits Type.Primitive, Type.HostObj, Type.ListOf, Type.MapOf, Type.OrNil {
+    enum Kind {
+        ANY("any"),
+        NIL("nil"),
+        BOOL("bool"),
+        INT("int"),
+        NUM("num"),
+        STR("str");
 
-    private final String name;
-    private final UnaryOperator<Object> coercion;
+        private final String wireName;
 
-    private Type(String name, UnaryOperator<Object> coercion) {
-        this.name = name;
-        this.coercion = coercion;
+        Kind(String wireName) {
+            this.wireName = wireName;
+        }
+
+        public String wireName() {
+            return wireName;
+        }
     }
 
-    public static Type obj(String kind) {
-        return new Type(kind, value -> value instanceof HostObject object && object.kind().equals(kind)
-                ? value : mismatch(kind, value));
+    Type<@Nullable Object> ANY = new Primitive<>(Kind.ANY);
+    Type<@Nullable Void> NIL = new Primitive<>(Kind.NIL);
+    Type<Boolean> BOOL = new Primitive<>(Kind.BOOL);
+    Type<Long> INT = new Primitive<>(Kind.INT);
+    Type<Double> NUM = new Primitive<>(Kind.NUM);
+    Type<String> STR = new Primitive<>(Kind.STR);
+
+    static Type<HostObject> obj(String kind) {
+        return new HostObj(kind);
     }
 
-    public static Type listOf(Type element) {
-        String name = "list<" + element.name + ">";
-        return new Type(name, value -> {
+    static Type<ValueList> listOf(Type<?> element) {
+        return new ListOf(element);
+    }
+
+    static Type<ValueMap> mapOf(Type<?> value) {
+        return new MapOf(value);
+    }
+
+    /**
+     * This type, or nil. Already-nullable types, {@link #NIL} and {@link #ANY} are returned unchanged.
+     */
+    default Type<@Nullable T> orNil() {
+        if (this instanceof OrNil<?> || this == NIL || this == ANY) {
+            return this;
+        }
+        return new OrNil<>(this);
+    }
+
+    /**
+     * Canonical name of this type (e.g. {@code int}, {@code list<str>}, {@code mc:entity?}).
+     */
+    String name();
+
+    /**
+     * Coerces a VM value to this type (an int widens to num, a whole num narrows to int).
+     *
+     * @throws VmFault when the value does not fit
+     */
+    @Nullable T coerce(@Nullable Object value);
+
+    record Primitive<T>(Kind kind) implements Type<T> {
+        public Primitive {
+            Objects.requireNonNull(kind, "kind");
+        }
+
+        @Override
+        public String name() {
+            return kind.wireName();
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public @Nullable T coerce(@Nullable Object value) {
+            return (T) switch (kind) {
+                case ANY -> value;
+                case NIL -> {
+                    if (value != null) {
+                        throw mismatch("nil", value);
+                    }
+                    yield null;
+                }
+                case BOOL -> {
+                    if (value instanceof Boolean flag) {
+                        yield flag;
+                    }
+                    throw mismatch("bool", value);
+                }
+                case INT -> {
+                    if (value instanceof Number) {
+                        yield Values.integer(value);
+                    }
+                    throw mismatch("int", value);
+                }
+                case NUM -> {
+                    if (value instanceof Number number) {
+                        yield number.doubleValue();
+                    }
+                    throw mismatch("num", value);
+                }
+                case STR -> {
+                    if (value instanceof String text) {
+                        yield text;
+                    }
+                    throw mismatch("str", value);
+                }
+            };
+        }
+
+        @Override
+        public String toString() {
+            return name();
+        }
+    }
+
+    record HostObj(String kind) implements Type<HostObject> {
+        public HostObj {
+            Objects.requireNonNull(kind, "kind");
+            if (kind.isEmpty()) {
+                throw new IllegalArgumentException("host object kind must not be empty");
+            }
+        }
+
+        @Override
+        public String name() {
+            return kind;
+        }
+
+        @Override
+        public HostObject coerce(@Nullable Object value) {
+            if (value instanceof HostObject object && object.kind().equals(kind)) {
+                return object;
+            }
+            throw mismatch(kind, value);
+        }
+
+        @Override
+        public String toString() {
+            return name();
+        }
+    }
+
+    record ListOf(Type<?> element) implements Type<ValueList> {
+        public ListOf {
+            Objects.requireNonNull(element, "element");
+        }
+
+        @Override
+        public String name() {
+            return "list<" + element.name() + ">";
+        }
+
+        @Override
+        public ValueList coerce(@Nullable Object value) {
             if (!(value instanceof ValueList list)) {
-                return mismatch(name, value);
+                throw mismatch(name(), value);
             }
             List<Object> items = new ArrayList<>(list.size());
             for (int i = 0; i < list.size(); i++) {
                 items.add(element.coerce(list.get(i)));
             }
             return ValueList.copyOf(items);
-        });
+        }
+
+        @Override
+        public String toString() {
+            return name();
+        }
     }
 
-    public static Type mapOf(Type valueType) {
-        String name = "map<" + valueType.name + ">";
-        return new Type(name, value -> {
-            if (!(value instanceof ValueMap map)) {
-                return mismatch(name, value);
+    record MapOf(Type<?> value) implements Type<ValueMap> {
+        public MapOf {
+            Objects.requireNonNull(value, "value");
+        }
+
+        @Override
+        public String name() {
+            return "map<" + value.name() + ">";
+        }
+
+        @Override
+        public ValueMap coerce(@Nullable Object candidate) {
+            if (!(candidate instanceof ValueMap map)) {
+                throw mismatch(name(), candidate);
             }
             Map<Object, Object> entries = new LinkedHashMap<>(map.size() * 2);
             for (Map.Entry<Object, Object> entry : map.entries().entrySet()) {
-                entries.put(entry.getKey(), valueType.coerce(entry.getValue()));
+                entries.put(entry.getKey(), value.coerce(entry.getValue()));
             }
             return ValueMap.copyOf(entries);
-        });
+        }
+
+        @Override
+        public String toString() {
+            return name();
+        }
     }
 
-    /**
-     * This type, or nil.
-     */
-    public Type orNil() {
-        return new Type(name + "?", value -> value == null ? null : coercion.apply(value));
+    record OrNil<T>(Type<T> inner) implements Type<@Nullable T> {
+        public OrNil {
+            Objects.requireNonNull(inner, "inner");
+            if (inner instanceof OrNil<?>) {
+                throw new IllegalArgumentException("type is already nullable: " + inner.name());
+            }
+        }
+
+        @Override
+        public String name() {
+            return inner.name() + "?";
+        }
+
+        @Override
+        public @Nullable T coerce(@Nullable Object value) {
+            return value == null ? null : inner.coerce(value);
+        }
+
+        @Override
+        public String toString() {
+            return name();
+        }
     }
 
-    /**
-     * The value as this type (an int widens to num, a whole num narrows to int).
-     *
-     * @throws VmFault when it does not fit
-     */
-    public @Nullable Object coerce(Object value) {
-        return coercion.apply(value);
-    }
-
-    private static Object mismatch(String expected, Object value) {
-        throw new VmFault("expected " + expected + ", got " + Values.typeName(value));
-    }
-
-    public String name() {
-        return name;
-    }
-
-    @Override
-    public String toString() {
-        return name;
+    private static VmFault mismatch(String expected, @Nullable Object value) {
+        return new VmFault("expected " + expected + ", got " + Values.typeName(value));
     }
 }
