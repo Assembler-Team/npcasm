@@ -22,6 +22,8 @@ import java.util.Objects;
  * A host without a game: it writes down what programs did.
  */
 final class FakeHost {
+    private FakeHost() {}
+
     record Item(String id) implements HostObject {
         @Override
         public String kind() {

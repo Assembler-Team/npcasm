@@ -14,6 +14,7 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -126,11 +127,11 @@ class ModuleTest {
             }
         }
         for (int i = 0; i < 10 && session.vm.status() == Vm.Status.SUSPENDED; i++) {
-            session.vm.resume(session.vm.suspension().filter("answer"::equals).isPresent() ? (Object) 0L : null);
+            session.vm.resume(session.vm.suspension().filter("answer"::equals).isPresent() ? 0L : null);
         }
         if (session.vm.status() == Vm.Status.FAILED) {
             VmError error = session.vm.error().orElseThrow();
-            assertTrue(!error.message().contains("Exception"), error.toString());
+            assertFalse(error.message().contains("Exception"), error.toString());
         }
     }
 
