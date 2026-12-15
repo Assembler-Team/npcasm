@@ -80,6 +80,21 @@ public final class ValueList {
         return new ValueList(copy, updatedWeight);
     }
 
+    /**
+     * Returns a copy containing elements in {@code [start, end)} (both already clamped to {@code [0, size()]}).
+     */
+    public ValueList slice(int start, int end) {
+        if (start >= end) {
+            return EMPTY;
+        }
+        if (start == 0 && end == items.length) {
+            return this;
+        }
+        return new ValueList(Arrays.copyOfRange(items, start, end));
+    }
+
+    private static final ValueList EMPTY = new ValueList(new Object[0], 0);
+
     private int checkIndex(long index) {
         if (index < 0 || index >= items.length) {
             throw new VmFault("list index out of range: " + index);

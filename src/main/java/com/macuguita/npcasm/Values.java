@@ -33,6 +33,9 @@ public final class Values {
         if (value instanceof ValueMap) {
             return "map";
         }
+        if (value instanceof FunctionRef) {
+            return "func";
+        }
         if (value instanceof HostObject object) {
             return object.kind();
         }
@@ -44,7 +47,7 @@ public final class Values {
      */
     public static @Nullable Object validate(@Nullable Object value, Limits limits) {
         if (value == null || value instanceof Boolean || value instanceof Long || value instanceof Double
-                || value instanceof HostObject) {
+                || value instanceof FunctionRef || value instanceof HostObject) {
             return value;
         }
         if (value instanceof String text) {
@@ -184,6 +187,45 @@ public final class Values {
             return -x;
         }
         throw new VmFault("cannot negate " + typeName(value));
+    }
+
+    static long bitwise(Op op, @Nullable Object first, @Nullable Object second) {
+        long left = integer(first);
+        long right = integer(second);
+        return switch (op) {
+            case BAND -> left & right;
+            case BOR -> left | right;
+            case BXOR -> left ^ right;
+            case SHL -> shiftLeft(left, right);
+            case SHR -> shiftRight(left, right);
+            case USHR -> unsignedShiftRight(left, right);
+            default -> throw new IllegalStateException(op.name());
+        };
+    }
+
+    static long bitwiseNot(@Nullable Object value) {
+        return ~integer(value);
+    }
+
+    private static long shiftLeft(long value, long shift) {
+        checkShift(shift);
+        return shift >= 64 ? 0L : value << shift;
+    }
+
+    private static long shiftRight(long value, long shift) {
+        checkShift(shift);
+        return shift >= 64 ? (value < 0 ? -1L : 0L) : value >> shift;
+    }
+
+    private static long unsignedShiftRight(long value, long shift) {
+        checkShift(shift);
+        return shift >= 64 ? 0L : value >>> shift;
+    }
+
+    private static void checkShift(long shift) {
+        if (shift < 0) {
+            throw new VmFault("negative shift amount: " + shift);
+        }
     }
 
     /**

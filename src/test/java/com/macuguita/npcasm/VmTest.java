@@ -5,6 +5,7 @@ import com.macuguita.npcasm.asm.Assembler;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -305,5 +306,181 @@ class VmTest {
         assertEquals("line 3: unknown label nowhere", e.getMessage());
         assertThrows(ModuleException.class, () -> Assembler.assemble(".func main\n LOADK r0, \"open"));
         assertThrows(ModuleException.class, () -> Assembler.assemble(".func main\n MOVE r0, r300"));
+    }
+
+    @Test
+    void stringIndexingUsesCodePoints() {
+        Session session = run("""
+                LOADK r0, "a😀z"
+                LOADI r2, 0
+                INDEX r1, r0, r2
+                HOST r0, test:log/1
+                LOADK r0, "a😀z"
+                LOADI r2, 1
+                INDEX r1, r0, r2
+                HOST r0, test:log/1
+                LOADK r0, "a😀z"
+                LOADI r2, 2
+                INDEX r1, r0, r2
+                HOST r0, test:log/1
+                LOADK r0, "a😀z"
+                LOADI r2, 3
+                INDEX r1, r0, r2
+                HOST r0, test:log/1
+                LOADK r0, "a😀z"
+                LOADI r2, -1
+                INDEX r1, r0, r2
+                HOST r0, test:log/1""");
+        assertEquals(List.of("a", "😀", "z", "null", "null"), session.log);
+        assertTrue(failure("LOADK r0, \"abc\"\nLOADK r1, 1.5\nINDEX r2, r0, r1").contains("whole number"));
+    }
+
+    @Test
+    void sliceWorksOnStringsAndLists() {
+        Session session = run("""
+                LOADK r1, "hello😀world"
+                LOADI r2, 1
+                LOADI r3, 6
+                SLICE r1, r2, r3
+                HOST r0, test:log/1
+                LOADK r1, "hello😀world"
+                LOADI r2, -5
+                LOADK r3, nil
+                SLICE r1, r2, r3
+                HOST r0, test:log/1
+                LOADK r1, "hello"
+                LOADK r2, nil
+                LOADI r3, -1
+                SLICE r1, r2, r3
+                HOST r0, test:log/1
+                LOADK r1, "hello"
+                LOADI r2, 4
+                LOADI r3, 2
+                SLICE r1, r2, r3
+                HOST r0, test:log/1
+                LOADI r4, 10
+                LOADI r5, 20
+                LOADI r6, 30
+                LOADI r7, 40
+                PACK r1, r4, 4
+                LOADI r2, 1
+                LOADI r3, -1
+                SLICE r1, r2, r3
+                HOST r0, test:log/1
+                LOADI r2, 0
+                LOADI r3, 0
+                SLICE r1, r2, r3
+                HOST r0, test:log/1""");
+        assertEquals(List.of("ello😀", "world", "hell", "", "[20, 30]", "[]"), session.log);
+        assertTrue(failure("LOADI r0, 5\nLOADI r1, 0\nLOADI r2, 1\nSLICE r0, r1, r2").contains("text or list"));
+    }
+
+    @Test
+    void indirectCallsWithLoadfAndCallr() {
+        Session session = FakeHost.session("""
+                .entry interact main
+                .func main
+                    LOADF r2, add
+                    TYPEOF r1, r2
+                    HOST r0, test:log/1
+                    LOADF r3, add
+                    EQ r1, r2, r3
+                    HOST r0, test:log/1
+                    LOADI r2, 10
+                    LOADI r3, 32
+                    LOADF r4, add
+                    CALLR r1, r4, 2
+                    HOST r0, test:log/1
+                    LOADF r1, double
+                    LOADI r2, 21
+                    CALLR r1, r1, 1
+                    HOST r0, test:log/1
+                    LOADF r3, make_tag
+                    LOADK r4, "hi"
+                    PACK r5, r3, 2
+                    LOADI r7, 0
+                    INDEX r6, r5, r7
+                    LOADI r7, 1
+                    INDEX r2, r5, r7
+                    LOADK r3, "!"
+                    CALLR r1, r6, 2
+                    HOST r0, test:log/1
+                    HALT
+                .func add params=2
+                    ADD r0, r0, r1
+                    RET r0
+                .func double params=1
+                    ADD r0, r0, r0
+                    RET r0
+                .func make_tag params=2
+                    CONCAT r0, r0, 2
+                    RET r0
+                """);
+        assertEquals(Vm.Status.DONE, session.vm.start("interact"));
+        assertEquals(List.of("func", "true", "42", "42", "hi!"), session.log);
+    }
+
+    @Test
+    void callrRejectsBadCalleeArityAndForeignModule() {
+        assertTrue(failure("LOADI r0, 5\nCALLR r1, r0, 0").contains("expected a function"));
+
+        Session badArity = FakeHost.session("""
+                .entry interact main
+                .func main
+                    LOADF r0, pair
+                    LOADI r2, 1
+                    CALLR r1, r0, 1
+                    HALT
+                .func pair params=2
+                    RET r0
+                """);
+        assertEquals(Vm.Status.FAILED, badArity.vm.start("interact"));
+        assertTrue(badArity.vm.error().orElseThrow().message().contains("expects 2 arguments, got 1"));
+
+        // verifier rejects CALLR whose argument window overflows registers
+        BytecodeModule overflow = new BytecodeModule(List.of(), List.of(), List.of(),
+                List.of(new BytecodeModule.Function("main", 2, 0,
+                        new int[]{Insn.abc(Op.CALLR, 1, 0, 1), Insn.abc(Op.HALT, 0, 0, 0)}, new int[0][])),
+                Map.of("interact", 0), 0, List.of());
+        assertThrows(ModuleException.class, () -> Verifier.verify(overflow, Limits.DEFAULT));
+    }
+
+    @Test
+    void bitwiseOperations() {
+        Session session = run("""
+                LOADI r2, 12
+                LOADI r3, 10
+                BAND r1, r2, r3
+                HOST r0, test:log/1
+                BOR r1, r2, r3
+                HOST r0, test:log/1
+                BXOR r1, r2, r3
+                HOST r0, test:log/1
+                LOADI r2, 0
+                BNOT r1, r2
+                HOST r0, test:log/1
+                LOADI r2, 1
+                LOADI r3, 40
+                SHL r1, r2, r3
+                HOST r0, test:log/1
+                LOADI r2, -8
+                LOADI r3, 2
+                SHR r1, r2, r3
+                HOST r0, test:log/1
+                LOADI r2, -1
+                LOADI r3, 60
+                USHR r1, r2, r3
+                HOST r0, test:log/1
+                LOADI r2, -1
+                LOADI r3, 64
+                SHR r1, r2, r3
+                HOST r0, test:log/1
+                USHR r1, r2, r3
+                HOST r0, test:log/1
+                SHL r1, r2, r3
+                HOST r0, test:log/1""");
+        assertEquals(List.of("8", "14", "6", "-1", "1099511627776", "-2", "15", "-1", "0", "0"), session.log);
+        assertTrue(failure("LOADI r0, 1\nLOADI r1, -1\nSHL r2, r0, r1").contains("negative shift"));
+        assertTrue(failure("LOADK r0, 1.5\nLOADI r1, 1\nBAND r2, r0, r1").contains("whole number"));
     }
 }

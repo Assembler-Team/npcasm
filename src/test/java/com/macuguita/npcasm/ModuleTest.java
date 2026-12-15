@@ -47,6 +47,16 @@ class ModuleTest {
                 APPEND r0, r1
                 REMOVE r0, r1
                 KEYS r1, r0
+                SLICE r0, r1, r2
+                BAND r0, r1, r2
+                BOR r0, r1, r2
+                BXOR r0, r1, r2
+                BNOT r0, r1
+                SHL r0, r1, r2
+                SHR r0, r1, r2
+                USHR r0, r1, r2
+                LOADF r3, helper
+                CALLR r0, r3, 2
                 HOST r0, gone:function@3/2?
                 CALL r0, helper
                 SWITCH r0, [one, two, one]

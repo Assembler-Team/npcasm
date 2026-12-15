@@ -44,7 +44,17 @@ public enum Op {
     SETIDX(35, Format.ABC),
     APPEND(36, Format.AB),
     REMOVE(37, Format.AB),
-    KEYS(38, Format.AB);
+    KEYS(38, Format.AB),
+    SLICE(39, Format.ABC),
+    LOADF(40, Format.ABX),
+    CALLR(41, Format.ABC),
+    BAND(42, Format.ABC),
+    BOR(43, Format.ABC),
+    BXOR(44, Format.ABC),
+    BNOT(45, Format.AB),
+    SHL(46, Format.ABC),
+    SHR(47, Format.ABC),
+    USHR(48, Format.ABC);
 
     /**
      * How the 24 bits above the opcode are split.

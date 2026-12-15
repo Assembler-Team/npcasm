@@ -184,8 +184,8 @@ public final class Assembler {
         }
         return switch (op) {
             case NOP, HALT -> Insn.abc(op, 0, 0, 0);
-            case MOVE, NEG, NOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> Insn.abc(op, register(), register(), 0);
-            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX ->
+            case MOVE, NEG, NOT, BNOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> Insn.abc(op, register(), register(), 0);
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX, SLICE ->
                     Insn.abc(op, register(), register(), register());
             case CONCAT, PACK -> {
                 int a = register();
@@ -233,12 +233,20 @@ public final class Assembler {
                 tables.add(offsets.stream().mapToInt(Integer::intValue).toArray());
                 yield Insn.abx(op, a, tables.size() - 1);
             }
+            case LOADF -> Insn.abx(op, register(), functionIndex(word()));
             case CALL -> {
                 int a = register();
                 String name = word();
                 int index = functionIndex(name);
                 touch(a + sources.get(name).params);
                 yield Insn.abx(op, a, index);
+            }
+            case CALLR -> {
+                int a = register();
+                int callee = register();
+                int argc = number(word());
+                touch(a + argc);
+                yield Insn.abc(op, a, callee, argc);
             }
             case RET -> next < line.tokens().size() ? Insn.abc(op, register(), 1, 0) : Insn.abc(op, 0, 0, 0);
             case HOST -> {

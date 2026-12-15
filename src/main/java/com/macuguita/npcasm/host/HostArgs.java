@@ -1,5 +1,6 @@
 package com.macuguita.npcasm.host;
 
+import com.macuguita.npcasm.FunctionRef;
 import com.macuguita.npcasm.HostObject;
 import com.macuguita.npcasm.ValueList;
 import com.macuguita.npcasm.ValueMap;
@@ -164,6 +165,25 @@ public final class HostArgs {
             return Optional.of(object);
         }
         throw wrongType(index, "host object?", value);
+    }
+
+    public FunctionRef function(int index) {
+        Object value = required(index, "func");
+        if (value instanceof FunctionRef ref) {
+            return ref;
+        }
+        throw wrongType(index, "func", value);
+    }
+
+    public Optional<FunctionRef> optionalFunction(int index) {
+        Object value = raw(index);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (value instanceof FunctionRef ref) {
+            return Optional.of(ref);
+        }
+        throw wrongType(index, "func?", value);
     }
 
     private Object required(int index, String expected) {

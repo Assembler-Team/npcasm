@@ -1,5 +1,6 @@
 package com.macuguita.npcasm.host;
 
+import com.macuguita.npcasm.FunctionRef;
 import com.macuguita.npcasm.HostObject;
 import com.macuguita.npcasm.ValueList;
 import com.macuguita.npcasm.ValueMap;
@@ -25,7 +26,8 @@ public sealed interface Type<T> permits Type.Primitive, Type.HostObj, Type.ListO
         BOOL("bool"),
         INT("int"),
         NUM("num"),
-        STR("str");
+        STR("str"),
+        FUNC("func");
 
         private final String wireName;
 
@@ -44,6 +46,7 @@ public sealed interface Type<T> permits Type.Primitive, Type.HostObj, Type.ListO
     Type<Long> INT = new Primitive<>(Kind.INT);
     Type<Double> NUM = new Primitive<>(Kind.NUM);
     Type<String> STR = new Primitive<>(Kind.STR);
+    Type<FunctionRef> FUNC = new Primitive<>(Kind.FUNC);
 
     static Type<HostObject> obj(String kind) {
         return new HostObj(kind);
@@ -123,6 +126,12 @@ public sealed interface Type<T> permits Type.Primitive, Type.HostObj, Type.ListO
                         yield text;
                     }
                     throw mismatch("str", value);
+                }
+                case FUNC -> {
+                    if (value instanceof FunctionRef ref) {
+                        yield ref;
+                    }
+                    throw mismatch("func", value);
                 }
             };
         }

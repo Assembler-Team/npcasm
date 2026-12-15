@@ -41,6 +41,7 @@ public final class Vm<C> {
     private final TickBudget budget;
     private final Object[] variables;
     private final List<Frame> frames = new ArrayList<>();
+    private @Nullable FunctionRef @Nullable [] functionRefs;
 
     private Status status = Status.READY;
     private @Nullable Object suspension;
@@ -235,6 +236,11 @@ public final class Vm<C> {
                 Values.checkList(keys, module.limits());
                 registers[a] = keys;
             }
+            case SLICE -> registers[a] = slice(registers[a], registers[b], registers[c]);
+            case LOADF -> registers[a] = functionRef(bx);
+            case CALLR -> callIndirect(frame, a, registers[b], c);
+            case BAND, BOR, BXOR, SHL, SHR, USHR -> registers[a] = Values.bitwise(op, registers[b], registers[c]);
+            case BNOT -> registers[a] = Values.bitwiseNot(registers[b]);
         }
     }
 
@@ -253,6 +259,9 @@ public final class Vm<C> {
     }
 
     private static @Nullable Object index(@Nullable Object container, @Nullable Object key) {
+        if (container instanceof String text) {
+            return codePointAt(text, Values.integer(key));
+        }
         if (container instanceof ValueList list) {
             long slot = Values.integer(key);
             return slot >= 0 && slot < list.size() ? list.get((int) slot) : null;
@@ -260,7 +269,89 @@ public final class Vm<C> {
         if (container instanceof ValueMap map) {
             return map.get(key);
         }
-        throw new VmFault("expected a list or map, got " + Values.typeName(container));
+        throw new VmFault("expected a text, list or map, got " + Values.typeName(container));
+    }
+
+    private static @Nullable String codePointAt(String text, long slot) {
+        if (slot < 0 || slot >= text.length()) {
+            return null;
+        }
+        int codePoints = text.codePointCount(0, text.length());
+        if (slot >= codePoints) {
+            return null;
+        }
+        if (codePoints == text.length()) {
+            return String.valueOf(text.charAt((int) slot));
+        }
+        int charIndex = text.offsetByCodePoints(0, (int) slot);
+        return Character.toString(text.codePointAt(charIndex));
+    }
+
+    private static Object slice(@Nullable Object container, @Nullable Object startVal, @Nullable Object endVal) {
+        if (container instanceof String text) {
+            int length = text.codePointCount(0, text.length());
+            int start = sliceBound(startVal, 0, length);
+            int end = sliceBound(endVal, length, length);
+            if (start >= end) {
+                return "";
+            }
+            if (start == 0 && end == length) {
+                return text;
+            }
+            if (length == text.length()) {
+                return text.substring(start, end);
+            }
+            int from = text.offsetByCodePoints(0, start);
+            int to = text.offsetByCodePoints(from, end - start);
+            return text.substring(from, to);
+        }
+        if (container instanceof ValueList list) {
+            int length = list.size();
+            int start = sliceBound(startVal, 0, length);
+            int end = sliceBound(endVal, length, length);
+            return list.slice(start, end);
+        }
+        throw new VmFault("expected a text or list, got " + Values.typeName(container));
+    }
+
+    private static int sliceBound(@Nullable Object raw, int defaultValue, int length) {
+        if (raw == null) {
+            return defaultValue;
+        }
+        long bound = Values.integer(raw);
+        if (bound < 0) {
+            bound += length;
+        }
+        if (bound <= 0) {
+            return 0;
+        }
+        return bound >= length ? length : (int) bound;
+    }
+
+    private FunctionRef functionRef(int index) {
+        if (functionRefs == null) {
+            functionRefs = new FunctionRef[module.functionCount()];
+        }
+        FunctionRef ref = functionRefs[index];
+        if (ref == null) {
+            ref = new FunctionRef(module, index, module.function(index).name());
+            functionRefs[index] = ref;
+        }
+        return ref;
+    }
+
+    private void callIndirect(Frame caller, int a, @Nullable Object callee, int argc) {
+        if (!(callee instanceof FunctionRef ref)) {
+            throw new VmFault("expected a function, got " + Values.typeName(callee));
+        }
+        if (!ref.belongsTo(module)) {
+            throw new VmFault("function " + ref.name() + " does not belong to this module");
+        }
+        BytecodeModule.Function target = module.function(ref.index());
+        if (argc != target.params()) {
+            throw new VmFault(target.name() + " expects " + target.params() + " arguments, got " + argc);
+        }
+        call(caller, a, target);
     }
 
     private static long length(@Nullable Object value) {

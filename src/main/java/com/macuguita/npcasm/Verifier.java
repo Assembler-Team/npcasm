@@ -104,12 +104,13 @@ public final class Verifier {
         int registers = function.registers();
         boolean ok = switch (op) {
             case NOP, HALT -> true;
-            case MOVE, NEG, NOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> a < registers && b < registers;
+            case MOVE, NEG, NOT, BNOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> a < registers && b < registers;
             case LOADK -> a < registers && bx < module.constants().size();
             case LOADI -> a < registers;
             case LOADB -> a < registers && b <= 1;
             case LOADNIL -> a + b < registers;
-            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX ->
+            case LOADF -> a < registers && bx < module.functions().size();
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX, SLICE ->
                     a < registers && b < registers && c < registers;
             case CONCAT -> a < registers && c >= 1 && b + c <= registers;
             case PACK -> a < registers && b + c <= registers;
@@ -118,6 +119,7 @@ public final class Verifier {
             case JMPIF, JMPNIF -> a < registers && target(function, pc, Insn.sbx(word));
             case SWITCH -> a < registers && table(function, pc, bx);
             case CALL -> bx < module.functions().size() && a + module.functions().get(bx).params() < registers;
+            case CALLR -> a < registers && b < registers && a + c < registers;
             case RET -> b == 0 ? a == 0 : b == 1 && a < registers;
             case HOST -> bx < module.imports().size() && a + module.imports().get(bx).argc() < registers;
             case GETG -> a < registers && bx < module.globals().size();

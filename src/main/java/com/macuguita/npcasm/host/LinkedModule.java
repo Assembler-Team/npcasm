@@ -149,6 +149,10 @@ public final class LinkedModule<C> {
         return index == null ? Optional.empty() : Optional.of(functions.get(index));
     }
 
+    public int functionCount() {
+        return functions.size();
+    }
+
     public BytecodeModule.Function function(int index) {
         return functions.get(index);
     }

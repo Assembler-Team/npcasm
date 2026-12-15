@@ -82,9 +82,10 @@ public final class Disassembler {
         int bx = Insn.bx(word);
         return switch (op) {
             case NOP, HALT -> name;
-            case MOVE, NEG, NOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> name + a + ", r" + b;
-            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX -> name + a + ", r" + b + ", r" + c;
-            case CONCAT, PACK, MAP -> name + a + ", r" + b + ", " + c;
+            case MOVE, NEG, NOT, BNOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> name + a + ", r" + b;
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX, SLICE ->
+                    name + a + ", r" + b + ", r" + c;
+            case CONCAT, PACK, MAP, CALLR -> name + a + ", r" + b + ", " + c;
             case LOADK -> name + a + ", " + literal(module.constants().get(bx));
             case LOADI -> name + a + ", " + Insn.sbx(word);
             case LOADB -> name + a + ", " + (b != 0);
@@ -99,7 +100,7 @@ public final class Disassembler {
                 }
                 yield table.append(']').toString();
             }
-            case CALL -> name + a + ", " + module.functions().get(bx).name();
+            case CALL, LOADF -> name + a + ", " + module.functions().get(bx).name();
             case RET -> b == 1 ? name + a : name;
             case HOST -> name + a + ", " + importRef(module.imports().get(bx));
             case GETG -> name + a + ", " + globalRef(module.globals().get(bx));

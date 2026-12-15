@@ -1,10 +1,12 @@
 package com.macuguita.npcasm;
 
+import com.macuguita.npcasm.asm.Assembler;
 import com.macuguita.npcasm.host.Effect;
 import com.macuguita.npcasm.host.HostDescription;
 import com.macuguita.npcasm.host.HostFunction;
 import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;
+import com.macuguita.npcasm.host.LinkedModule;
 import com.macuguita.npcasm.host.Type;
 import org.junit.jupiter.api.Test;
 
@@ -116,5 +118,47 @@ class HostTypeSafetyTest {
                 description.function("test:map", 1).orElseThrow().params().get(0).type());
         assertEquals(Type.INT, mapType.value());
         assertEquals(Type.INT, description.global("test:count").orElseThrow());
+    }
+
+    @Test
+    void crossModuleFunctionRefIsRejected() {
+        FunctionRef[] captured = new FunctionRef[1];
+        HostRegistry<Void> host = new HostRegistry<>();
+        host.register(HostFunction.<Void>builder("test:capture", 1)
+                .param("fn", Type.FUNC)
+                .impl((ctx, args) -> {
+                    captured[0] = args.function(0);
+                    return HostResult.nil();
+                }));
+        host.register(HostFunction.<Void>builder("test:provide", 1)
+                .optionalParam("fallback", Type.FUNC.orNil(), null)
+                .returns(Type.FUNC)
+                .impl((ctx, args) -> {
+                    assertFalse(args.optionalFunction(0).isPresent());
+                    return HostResult.value(captured[0]);
+                }));
+
+        BytecodeModule first = Assembler.assemble("""
+                .entry interact main
+                .func main
+                    LOADF r1, helper
+                    HOST r0, test:capture/1
+                    HALT
+                .func helper
+                    RET
+                """);
+        Vm<Void> firstVm = new Vm<>(LinkedModule.link(first, host, Effect.WRITE, Limits.DEFAULT), null);
+        assertEquals(Vm.Status.DONE, firstVm.start("interact"));
+
+        BytecodeModule second = Assembler.assemble("""
+                .entry interact main
+                .func main
+                    HOST r0, test:provide/0
+                    CALLR r1, r0, 0
+                    HALT
+                """);
+        Vm<Void> secondVm = new Vm<>(LinkedModule.link(second, host, Effect.WRITE, Limits.DEFAULT), null);
+        assertEquals(Vm.Status.FAILED, secondVm.start("interact"));
+        assertTrue(secondVm.error().orElseThrow().message().contains("does not belong to this module"));
     }
 }
