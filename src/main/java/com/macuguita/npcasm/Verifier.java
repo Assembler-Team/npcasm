@@ -110,8 +110,8 @@ public final class Verifier {
             case LOADB -> a < registers && b <= 1;
             case LOADNIL -> a + b < registers;
             case LOADF -> a < registers && bx < module.functions().size();
-            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX, SLICE ->
-                    a < registers && b < registers && c < registers;
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX,
+                 SLICE -> a < registers && b < registers && c < registers;
             case CONCAT -> a < registers && c >= 1 && b + c <= registers;
             case PACK -> a < registers && b + c <= registers;
             case MAP -> a < registers && (c == 0 ? b < registers : b + 2 * c <= registers);

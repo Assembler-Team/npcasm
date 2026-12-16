@@ -83,8 +83,8 @@ public final class Disassembler {
         return switch (op) {
             case NOP, HALT -> name;
             case MOVE, NEG, NOT, BNOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> name + a + ", r" + b;
-            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX, SLICE ->
-                    name + a + ", r" + b + ", r" + c;
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX,
+                 SLICE -> name + a + ", r" + b + ", r" + c;
             case CONCAT, PACK, MAP, CALLR -> name + a + ", r" + b + ", " + c;
             case LOADK -> name + a + ", " + literal(module.constants().get(bx));
             case LOADI -> name + a + ", " + Insn.sbx(word);

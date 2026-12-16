@@ -5,6 +5,7 @@ import com.macuguita.npcasm.HostConstant;
 import com.macuguita.npcasm.Insn;
 import com.macuguita.npcasm.ModuleException;
 import com.macuguita.npcasm.Op;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -14,8 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import org.jspecify.annotations.Nullable;
 
 /**
  * Turns the text form of a module (see {@code docs/BYTECODE.md}) into a {@link BytecodeModule}. For tests,
@@ -185,8 +184,8 @@ public final class Assembler {
         return switch (op) {
             case NOP, HALT -> Insn.abc(op, 0, 0, 0);
             case MOVE, NEG, NOT, BNOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> Insn.abc(op, register(), register(), 0);
-            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX, SLICE ->
-                    Insn.abc(op, register(), register(), register());
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, BAND, BOR, BXOR, SHL, SHR, USHR, EQ, LT, LE, INDEX, SETIDX,
+                 SLICE -> Insn.abc(op, register(), register(), register());
             case CONCAT, PACK -> {
                 int a = register();
                 int from = register();
