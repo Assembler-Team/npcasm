@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.macuguita"
-version = providers.gradleProperty("npcasm.version").get()
+version = providers.gradleProperty("version").get()
 base.archivesName = "npcasm"
 
 repositories {
