@@ -35,8 +35,8 @@ tasks {
         manifest {
             attributes("Automatic-Module-Name" to "com.macuguita.npcasm")
         }
-        val licenseName = "NPC_Assembler_LICENSE.md"
-        from(rootProject.file("LICENSE.md")) { rename { licenseName } }
+        val licenseName = "npcasm_LICENSE"
+        from(project.file("LICENSE")) { rename { licenseName } }
     }
 
     withType<Test>().configureEach {
